@@ -440,6 +440,21 @@ class TestWhisper(unittest.TestCase):
         check_words(result["segments"][0]["words"], expected_0)
 
 
+class TestTimestampRules(unittest.TestCase):
+    def test_forbidden_timestamps_do_not_count(self):
+        tokenizer = mlx_whisper.tokenizer.get_tokenizer(multilingual=True)
+        begin = tokenizer.timestamp_begin
+        prefix = list(tokenizer.sot_sequence)
+        rules = decoding.ApplyTimestampRules(tokenizer, len(prefix), 50)
+        # text must follow <|0.20|><|0.20|>, however likely another timestamp is
+        tokens = mx.array([prefix + [begin + 5, 1000, begin + 10, begin + 10]])
+        logits = mx.zeros((1, begin + 1501))
+        logits[:, begin:] = 5.0
+        filtered = np.array(rules.apply(logits, tokens))[0]
+        self.assertTrue(np.isfinite(filtered[: tokenizer.eot]).all())
+        self.assertTrue(np.isneginf(filtered[begin:]).all())
+
+
 class TestAudio(unittest.TestCase):
     def test_load(self):
         data = audio.load_audio(TEST_AUDIO)
